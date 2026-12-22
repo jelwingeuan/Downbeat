@@ -3,6 +3,7 @@
     "rootNamespace": "Downbeat",
     "references": [
         "Unity.InputSystem",
+        "Unity.TextMeshPro",
         "UnityEngine.UI"
     ],
     "includePlatforms": [],

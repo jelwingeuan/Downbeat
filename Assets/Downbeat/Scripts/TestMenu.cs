@@ -20,6 +20,20 @@ namespace Downbeat
         public bool Wired { get; private set; }
         public string OutputLabel => Wired ? "wired" : "speaker";
 
+        public string Label(Item item)
+        {
+            switch (item)
+            {
+                case Item.Output: return "Output: " + OutputLabel;
+                case Item.PressToSound: return "Press to sound";
+                case Item.SoundToPicture: return "Sound to picture";
+                case Item.BeatStability: return "Beat stability";
+                case Item.TapTest: return "Tap test";
+                case Item.PatternCheck: return "Pattern check";
+                default: return item.ToString();
+            }
+        }
+
         /// <summary>The test's latest result on the selected output.</summary>
         public TestResult ResultOf(Item test) =>
             results.TryGetValue((Wired, test), out TestResult result) ? result : TestResult.NotRun;
