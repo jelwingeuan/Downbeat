@@ -37,8 +37,9 @@ namespace Downbeat
             !enoughTaps ? TooFewTaps : spreadMs > MaxSpreadMs ? Uneven : CheckNotRun;
 
         /// <summary>Calibrate round 2: remainderMs is the median minus the saved delay.</summary>
-        public static TestResult CheckRound(bool enoughTaps, double remainderMs) =>
+        public static TestResult CheckRound(bool enoughTaps, double spreadMs, double remainderMs) =>
             !enoughTaps ? TooFewTaps
+            : spreadMs > MaxSpreadMs ? Uneven
             : Math.Abs(remainderMs) > MaxRemainderMs ? Redo(RemainderText(remainderMs))
             : Good(RemainderText(remainderMs) + " PASS");
 

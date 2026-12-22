@@ -273,7 +273,7 @@ namespace Downbeat
                 case TestMenu.Item.SoundToPicture: return TestResult.Good("Needs video");
                 case TestMenu.Item.PatternCheck: return TestResult.Good("Done");
                 case TestMenu.Item.Calibrate:
-                    if (checkRound) return TestResult.CheckRound(taps.IsDone, taps.MedianMs - SavedDelayMs);
+                    if (checkRound) return TestResult.CheckRound(taps.IsDone, taps.StdDevMs, taps.MedianMs - SavedDelayMs);
                     TestResult result = TestResult.DelayRound(taps.IsDone, taps.StdDevMs);
                     if (result == TestResult.CheckNotRun) SavedDelayMs = taps.MedianMs;
                     return result;

@@ -15,7 +15,7 @@ Today it cannot check its own pass mark (tap median within ±15 ms after correct
    - Round 1: 4 count-in clicks, then 16 taps at 100 BPM. The first 4 taps are warm-up. The median is the player's delay.
    - Spread (SD) above 35 ms: "Too uneven, tap again". Nothing is saved.
    - Otherwise the delay is saved for this output (speaker or wired) and A starts round 2.
-   - Round 2: the same taps with the delay subtracted. PASS if the median is within ±15 ms, else REDO.
+   - Round 2: the same taps with the delay subtracted. PASS if the spread is 35 ms or less and the median is within ±15 ms, else REDO.
 2. **Results on the menu.** Each test shows its latest result for the selected output:
    Not run, Needs recording, Needs video, PASS, Redo, Stopped early or Done.
    - A run is marked Redo if the clock skipped any click, or if more than 1% of frames were late.

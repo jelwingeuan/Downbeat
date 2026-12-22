@@ -50,7 +50,7 @@ namespace Downbeat.Tests
             Thread.CurrentThread.CurrentCulture = new CultureInfo("de-DE");
             try
             {
-                TestResult result = TestResult.CheckRound(true, remainder);
+                TestResult result = TestResult.CheckRound(true, 0, remainder);
                 Assert.AreEqual(expected, result.Text);
                 Assert.AreEqual(expected.EndsWith("PASS"), result.IsGood);
                 Assert.AreEqual(!result.IsGood, result.IsRedo);
@@ -64,7 +64,14 @@ namespace Downbeat.Tests
         [Test]
         public void CheckRound_WithTooFewTaps_IsNeverAPass()
         {
-            Assert.AreSame(TestResult.TooFewTaps, TestResult.CheckRound(false, 0));
+            Assert.AreSame(TestResult.TooFewTaps, TestResult.CheckRound(false, 0, 0));
+        }
+
+        [Test]
+        public void CheckRound_WithUnevenTaps_IsNeverAPass()
+        {
+            Assert.IsTrue(TestResult.CheckRound(true, 35, 0).IsGood);
+            Assert.AreSame(TestResult.Uneven, TestResult.CheckRound(true, 35.001, 0));
         }
 
         // Delay subtraction end to end: a player 80 ms late in both rounds.
@@ -74,9 +81,10 @@ namespace Downbeat.Tests
             TapScorer first = Tap(0.080), second = Tap(0.080);
             Assert.AreEqual(80, first.MedianMs, 1e-6);
             Assert.AreSame(TestResult.CheckNotRun, TestResult.DelayRound(first.IsDone, first.StdDevMs));
-            Assert.AreEqual("0 ms PASS", TestResult.CheckRound(second.IsDone, second.MedianMs - first.MedianMs).Text);
+            Assert.AreEqual("0 ms PASS", TestResult.CheckRound(second.IsDone, second.StdDevMs,
+                second.MedianMs - first.MedianMs).Text);
             Assert.AreEqual("Redo: +20.0 ms",
-                TestResult.CheckRound(true, Tap(0.100).MedianMs - first.MedianMs).Text);
+                TestResult.CheckRound(true, 0, Tap(0.100).MedianMs - first.MedianMs).Text);
         }
 
         static TapScorer Tap(double late)
