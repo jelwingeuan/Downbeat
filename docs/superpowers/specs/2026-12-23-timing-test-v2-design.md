@@ -1,6 +1,6 @@
 # Timing test app v2: design
 
-Status: waiting for approval. Size: small change to the existing app.
+Status: approved 23 Dec 2026, with the look changed to the deck's purple neon. Size: small change to the existing app.
 
 ![Proposed screens, example numbers](2026-12-23-timing-test-v2-screens.png)
 
@@ -20,10 +20,12 @@ Today it cannot check its own pass mark (tap median within ±15 ms after correct
    Not run, Needs recording, Needs video, PASS, Redo, Stopped early or Done.
    - A run is marked Redo if the clock skipped any click, or if more than 1% of frames were late.
    - A late frame took over 1.5 times the display's frame time.
-3. **New look.** The panel is a battered bass amp: worn metal, tape labels, and a speaker cone with one bolt per beat.
-   - Bolts are evenly spaced because the beats are. Tape arcs outside the cone mark the groups (2+3).
-   - On the menu, five bolts stand for the five tests.
-   - Orange means selected or active, nothing else. Results are always written in words, not colour alone.
+3. **New look: the deck's purple neon** (combat mockups, slides 24-25 and 37), not the GDD's grungy PS2.
+   - Dark violet panel, neon-outlined boxes with cut corners, and the deck's rhythm wheel.
+   - The wheel has one equal segment per beat, because the beats are equal. Magenta arcs outside it mark the groups (2+3).
+   - Accent beats are amber when lit and dark amber when unlit. Other beats light violet.
+   - On the menu, five segments stand for the five tests, and the selected row is amber.
+   - Results are always written in words, not colour alone.
 
 ## Rules that protect the measurements
 
@@ -44,9 +46,9 @@ Today it cannot check its own pass mark (tap median within ±15 ms after correct
 ## Build notes
 
 - Move drawing out of `TimingTest.cs` into one view class. `TimingTest` keeps the test logic.
-- Reuse `TapScorer` for both rounds, `MeterPattern` for bolts and groups, and `PlayerPrefs` for the saved delay.
+- Reuse `TapScorer` for both rounds, `MeterPattern` for wheel segments and groups, and `PlayerPrefs` for the saved delay.
 - Text: TextMeshPro, already in the project. No text smaller than today's 40 units (30 for the log path).
-- Art: low-resolution textures made for this project. Fonts: Permanent Marker and Barlow Condensed (Google Fonts).
+- Art: textures made for this project, with the glow painted in (no bloom). Font: Barlow Condensed (Google Fonts).
 
 ## Not included
 
