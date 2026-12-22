@@ -33,5 +33,23 @@ namespace Downbeat.Tests
             Assert.AreEqual(TestMenu.Item.PressToSound, menu.Activate());
             Assert.AreEqual("speaker", menu.OutputLabel);
         }
+
+        [Test]
+        public void Results_AreKeptPerOutput_AndReplacedByTheLatest()
+        {
+            var menu = new TestMenu();
+            Assert.AreSame(TestResult.NotRun, menu.ResultOf(TestMenu.Item.PressToSound));
+
+            menu.SetResult(TestMenu.Item.PressToSound, TestResult.Good("Needs recording"));
+            menu.Activate(); // to wired
+            Assert.AreSame(TestResult.NotRun, menu.ResultOf(TestMenu.Item.PressToSound));
+            menu.SetResult(TestMenu.Item.PressToSound, TestResult.StoppedEarly);
+
+            menu.Activate(); // back to speaker
+            Assert.AreEqual("Needs recording", menu.ResultOf(TestMenu.Item.PressToSound).Text);
+            Assert.AreSame(TestResult.NotRun, menu.ResultOf(TestMenu.Item.BeatStability));
+            menu.SetResult(TestMenu.Item.PressToSound, TestResult.StoppedEarly);
+            Assert.AreSame(TestResult.StoppedEarly, menu.ResultOf(TestMenu.Item.PressToSound));
+        }
     }
 }
