@@ -30,6 +30,13 @@ namespace Downbeat.Tests
         }
 
         [Test]
+        public void Groups_AreTheOnesThePatternWasBuiltFrom()
+        {
+            CollectionAssert.AreEqual(new[] { 3, 2 }, MeterPattern.FiveEight32(100).Groups);
+            CollectionAssert.AreEqual(new[] { 2, 2, 3 }, MeterPattern.SevenEight223(100).Groups);
+        }
+
+        [Test]
         public void StepTime_DoesNotDrift()
         {
             Assert.AreEqual(30000.0, MeterPattern.SevenEight223(100).StepTime(100000), 1e-9);

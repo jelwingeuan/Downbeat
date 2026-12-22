@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace Downbeat
@@ -10,6 +11,7 @@ namespace Downbeat
 
         public string Name { get; }
         public double UnitSeconds { get; }
+        public IReadOnlyList<int> Groups { get; }
         public int StepsPerBar => accents.Length;
         public double BarSeconds => StepsPerBar * UnitSeconds;
 
@@ -22,6 +24,7 @@ namespace Downbeat
 
             Name = name;
             UnitSeconds = unitSeconds;
+            Groups = groups;
             accents = new bool[groups.Sum()];
             int step = 0;
             foreach (int group in groups)
