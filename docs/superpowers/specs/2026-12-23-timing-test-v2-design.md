@@ -1,0 +1,61 @@
+# Timing test app v2: design
+
+Status: waiting for approval. Size: small change to the existing app.
+
+![Proposed screens, example numbers](2026-12-23-timing-test-v2-screens.png)
+
+## Why
+
+The app gives the Quest 2 and Quest 3 delay numbers for the GDD and will be shown at Critique 1 on 4 January 2027.
+Today it cannot check its own pass mark (tap median within ±15 ms after correction), and bad runs look like good ones.
+
+## Goals
+
+1. **Calibrate, then check.** Replaces the tap test.
+   - Round 1: 4 count-in clicks, then 16 taps at 100 BPM. The first 4 taps are warm-up. The median is the player's delay.
+   - Spread (SD) above 35 ms: "Too uneven, tap again". Nothing is saved.
+   - Otherwise the delay is saved for this output (speaker or wired) and A starts round 2.
+   - Round 2: the same taps with the delay subtracted. PASS if the median is within ±15 ms, else REDO.
+2. **Results on the menu.** Each test shows its latest result for the selected output:
+   Not run, Needs recording, Needs video, PASS, Redo, Stopped early or Done.
+   - A run is marked Redo if the clock skipped any click, or if more than 1% of frames were late.
+   - A late frame took over 1.5 times the display's frame time.
+3. **New look.** The panel is a battered bass amp: worn metal, tape labels, and a speaker cone with one bolt per beat.
+   - Bolts are evenly spaced because the beats are. Tape arcs outside the cone mark the groups (2+3).
+   - On the menu, five bolts stand for the five tests.
+   - Orange means selected or active, nothing else. Results are always written in words, not colour alone.
+
+## Rules that protect the measurements
+
+- While tapping, lights respond to taps only. A light on the beat would let people tap to the light, not the sound.
+- Sound to picture keeps its plain black screen and full white flash.
+- No tweens, particles or post-processing. Screens change only on a press, a beat or a new number.
+- CSV rows stay raw. The delay, late frames, skipped clicks and complete/stopped status go in `#` lines.
+- The saved delay includes the player's own habit of tapping early. It is not the hardware delay, and the report must say so.
+
+## Approaches
+
+| Approach | Trade-off |
+|---|---|
+| **A. Extend the code-built canvas (picked)** | Least new code, no scene to merge. Layout is tuned in code |
+| B. Prefab canvas in the scene | Easier to adjust by hand, but adds scene files and wiring for a test tool |
+| C. UI Toolkit in world space | Web-like styling, but a rewrite in a system the project does not use |
+
+## Build notes
+
+- Move drawing out of `TimingTest.cs` into one view class. `TimingTest` keeps the test logic.
+- Reuse `TapScorer` for both rounds, `MeterPattern` for bolts and groups, and `PlayerPrefs` for the saved delay.
+- Text: TextMeshPro, already in the project. No text smaller than today's 40 units (30 for the log path).
+- Art: low-resolution textures made for this project. Fonts: Permanent Marker and Barlow Condensed (Google Fonts).
+
+## Not included
+
+Guided run (next, if time allows), in-headset graphs, player profiles, hand tracking, and any scoring grades.
+In the pattern check, lights can lead the sound by about 80 ms on Quest 2 until the real gap is measured.
+
+## Done when
+
+- Edit Mode tests cover the delay subtraction, the 35 ms and 15 ms limits, and the Redo rule. All tests pass.
+- A simulated player tapping 80 ms late gets +80 ms in round 1 and 0 ms in round 2.
+- Every screen matches the picture in Play Mode with no console errors.
+- The Quest build succeeds. Text size and frame rate still need a real headset.
