@@ -11,9 +11,6 @@ namespace Downbeat
         const int PoolSize = 8;
         const float ClickSeconds = 0.03f;
 
-        /// <summary>Silences clicks not yet scheduled. ClickScheduled is still raised.</summary>
-        public bool MuteClicks;
-
         /// <summary>
         /// Step and its dsp time. Raised when the click is scheduled, up to 0.2 s BEFORE it sounds.
         /// Not raised for skipped clicks.
@@ -23,6 +20,9 @@ namespace Downbeat
         public bool IsRunning { get; private set; }
         public MeterPattern Pattern { get; private set; }
         public double StartDspTime { get; private set; }
+
+        /// <summary>Clicks never played since StartPattern, because a stall made them late.</summary>
+        public int SkippedClicks { get; private set; }
 
         /// <summary>Seconds since step 0, updated once per frame. Negative during the lead-in.</summary>
         public double SongTime => smoothedDspTime - StartDspTime;
@@ -36,6 +36,7 @@ namespace Downbeat
         double lateMargin;
         int nextSource;
         int nextStep;
+        int clickCount;
 
         void Awake()
         {
@@ -54,8 +55,11 @@ namespace Downbeat
             lateMargin = 2.0 * bufferLength / AudioSettings.outputSampleRate;
         }
 
-        /// <summary>Restarts from step 0 after the lead-in. Call from Start or later, not Awake.</summary>
-        public void StartPattern(MeterPattern pattern, double leadSeconds = 1.0)
+        /// <summary>
+        /// Restarts from step 0 after the lead-in. SongTime runs on after the last of the clicks.
+        /// Call from Start or later, not Awake.
+        /// </summary>
+        public void StartPattern(MeterPattern pattern, int clicks = int.MaxValue, double leadSeconds = 1.0)
         {
             Stop();
             double dspTime = AudioSettings.dspTime;
@@ -64,6 +68,8 @@ namespace Downbeat
             Pattern = pattern;
             StartDspTime = dspTime + leadSeconds;
             nextStep = 0;
+            clickCount = clicks;
+            SkippedClicks = 0;
             IsRunning = true;
         }
 
@@ -94,7 +100,7 @@ namespace Downbeat
         {
             int skipped = 0;
             // IsRunning is checked each time because a ClickScheduled handler may call Stop.
-            while (IsRunning)
+            while (IsRunning && nextStep < clickCount)
             {
                 double clickTime = StartDspTime + Pattern.StepTime(nextStep);
                 if (clickTime > dspTime + LookAheadSeconds) break;
@@ -102,21 +108,19 @@ namespace Downbeat
                 if (clickTime < dspTime + lateMargin)
                 {
                     skipped++;
+                    SkippedClicks++;
                     nextStep++;
                     continue;
                 }
 
-                if (!MuteClicks)
-                {
-                    // Round robin, so if this source is busy they all are. Try again next frame.
-                    if (freeAt[nextSource] > dspTime) break;
+                // Round robin, so if this source is busy they all are. Try again next frame.
+                if (freeAt[nextSource] > dspTime) break;
 
-                    AudioSource source = sources[nextSource];
-                    source.clip = Pattern.IsAccent(nextStep) ? accentClip : normalClip;
-                    source.PlayScheduled(clickTime);
-                    freeAt[nextSource] = clickTime + ClickSeconds;
-                    nextSource = (nextSource + 1) % PoolSize;
-                }
+                AudioSource source = sources[nextSource];
+                source.clip = Pattern.IsAccent(nextStep) ? accentClip : normalClip;
+                source.PlayScheduled(clickTime);
+                freeAt[nextSource] = clickTime + ClickSeconds;
+                nextSource = (nextSource + 1) % PoolSize;
 
                 int step = nextStep++; // advance first, in case a handler calls StartPattern
                 ClickScheduled?.Invoke(step, clickTime);

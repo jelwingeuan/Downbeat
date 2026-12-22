@@ -52,7 +52,6 @@ namespace Downbeat
         void Awake()
         {
             clock = gameObject.AddComponent<RhythmClock>();
-            clock.ClickScheduled += OnClickScheduled;
 
             beep = gameObject.AddComponent<AudioSource>();
             beep.playOnAwake = false;
@@ -164,13 +163,7 @@ namespace Downbeat
         {
             clickCount = clicks;
             shownStep = -1;
-            clock.MuteClicks = false;
-            clock.StartPattern(pattern);
-        }
-
-        void OnClickScheduled(int step, double dspTime)
-        {
-            if (step >= clickCount - 1) clock.MuteClicks = true; // that was the last click
+            clock.StartPattern(pattern, clicks);
         }
 
         void TrackSteps()
