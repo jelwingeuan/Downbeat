@@ -34,6 +34,34 @@ namespace Downbeat.Tests
         }
 
         [Test]
+        public void WriteInfo_UsesInvariantCulture_AndLeavesNaNEmpty()
+        {
+            CultureInfo previous = Thread.CurrentThread.CurrentCulture;
+            Thread.CurrentThread.CurrentCulture = new CultureInfo("de-DE");
+            string path = null;
+            try
+            {
+                using (var log = new PressLog(Path.GetTempPath(), DateTime.Now, new KeyValuePair<string, string>[0]))
+                {
+                    path = log.FilePath;
+                    log.WriteInfo("status", "complete");
+                    log.WriteInfo("late_frames", 12, "0");
+                    log.WriteInfo("median_ms", 83.4567, "F3");
+                    log.WriteInfo("sd_ms", double.NaN, "F3");
+                }
+
+                CollectionAssert.AreEqual(
+                    new[] { PressLog.Columns, "# status=complete", "# late_frames=12", "# median_ms=83.457", "# sd_ms=" },
+                    File.ReadAllLines(path));
+            }
+            finally
+            {
+                Thread.CurrentThread.CurrentCulture = previous;
+                if (path != null) File.Delete(path);
+            }
+        }
+
+        [Test]
         public void WritesHeaderThenFlushedRows_AndNeverOverwrites()
         {
             string dir = Path.Combine(Path.GetTempPath(), "downbeat_presslog_" + Guid.NewGuid().ToString("N"));

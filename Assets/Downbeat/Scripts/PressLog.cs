@@ -7,7 +7,9 @@ using UnityEngine.XR;
 
 namespace Downbeat
 {
-    /// <summary>One CSV file per test run, flushed after every row. Header lines start with "#".</summary>
+    /// <summary>
+    /// One CSV file per test run, flushed after every row. Lines before and after the rows start with "#".
+    /// </summary>
     public sealed class PressLog : IDisposable
     {
         public const string Columns =
@@ -30,7 +32,7 @@ namespace Downbeat
             {
                 AutoFlush = true
             };
-            foreach (var pair in info) writer.WriteLine($"# {pair.Key}={pair.Value}");
+            foreach (var pair in info) WriteInfo(pair.Key, pair.Value);
             writer.WriteLine(Columns);
         }
 
@@ -38,6 +40,7 @@ namespace Downbeat
         public static PressLog Open(string outputMode)
         {
             AudioSettings.GetDSPBufferSize(out int bufferLength, out int numBuffers);
+            float xrHz = XrRefreshRate();
             return new PressLog(Application.persistentDataPath, DateTime.Now, new[]
             {
                 Pair("device_model", SystemInfo.deviceModel),
@@ -45,11 +48,16 @@ namespace Downbeat
                 Pair("dsp_buffer_length", bufferLength.ToString(Inv)),
                 Pair("dsp_num_buffers", numBuffers.ToString(Inv)),
                 Pair("target_frame_rate", Application.targetFrameRate.ToString(Inv)),
-                Pair("xr_refresh_rate", XrRefreshRate()),
+                Pair("xr_refresh_rate", xrHz > 0 ? xrHz.ToString(Inv) : ""),
                 Pair("output_mode", outputMode),
                 Pair("app_version", Application.version),
             });
         }
+
+        public void WriteInfo(string key, string value) => writer.WriteLine($"# {key}={value}");
+
+        /// <summary>NaN leaves the value empty.</summary>
+        public void WriteInfo(string key, double value, string format) => WriteInfo(key, Num(value, format));
 
         public void Write(string test, int index, string button, double eventRealtime, double frameRealtime,
             double dspAtFrame, double songTime, double unit) =>
@@ -73,14 +81,15 @@ namespace Downbeat
         static KeyValuePair<string, string> Pair(string key, string value) =>
             new KeyValuePair<string, string>(key, value);
 
-        static string XrRefreshRate()
+        /// <summary>The headset display's reported rate in Hz, or 0 without one.</summary>
+        public static float XrRefreshRate()
         {
             var displays = new List<XRDisplaySubsystem>();
             SubsystemManager.GetSubsystems(displays);
             foreach (var display in displays)
                 if (display.running && display.TryGetDisplayRefreshRate(out float hz))
-                    return hz.ToString(Inv);
-            return "";
+                    return hz;
+            return 0;
         }
     }
 }
