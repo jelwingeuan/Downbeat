@@ -9,7 +9,7 @@ namespace Downbeat
     /// </summary>
     public sealed class TestMenu
     {
-        public enum Item { Output, PressToSound, SoundToPicture, BeatStability, TapTest, PatternCheck }
+        public enum Item { Output, PressToSound, SoundToPicture, BeatStability, Calibrate, PatternCheck }
 
         public static readonly Item[] Items = (Item[])Enum.GetValues(typeof(Item));
 
@@ -28,7 +28,7 @@ namespace Downbeat
                 case Item.PressToSound: return "Press to sound";
                 case Item.SoundToPicture: return "Sound to picture";
                 case Item.BeatStability: return "Beat stability";
-                case Item.TapTest: return "Tap test";
+                case Item.Calibrate: return "Calibrate";
                 case Item.PatternCheck: return "Pattern check";
                 default: return item.ToString();
             }

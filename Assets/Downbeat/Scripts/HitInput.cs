@@ -24,6 +24,7 @@ namespace Downbeat
             accent.performed += ctx => Pressed?.Invoke(true, ctx.time);
         }
 
+        public bool AccentHeld => accent.IsPressed();
         public bool BothHeld => hit.IsPressed() && accent.IsPressed();
 
         public void Enable()

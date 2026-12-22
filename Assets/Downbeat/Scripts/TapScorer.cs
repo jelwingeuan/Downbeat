@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace Downbeat
 {
     /// <summary>
-    /// Tap test: taps nearest a count-in step are ignored, then a fixed number of taps is counted,
+    /// Calibrate: taps nearest a count-in step are ignored, then a fixed number of taps is counted,
     /// of which the first few are warm-up and left out of the statistics.
     /// </summary>
     public sealed class TapScorer

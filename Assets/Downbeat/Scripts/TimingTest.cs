@@ -1,11 +1,10 @@
-using System.Text;
+using System.IO;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace Downbeat
 {
     /// <summary>
-    /// Headset timing test app. Measures only: no calibration offset is applied.
+    /// Headset timing test app. CSV rows are raw: the saved tap delay is only subtracted in the result.
     /// Builds its own world-space UI, so a scene needs nothing more than this component.
     /// </summary>
     public sealed class TimingTest : MonoBehaviour
@@ -19,7 +18,6 @@ namespace Downbeat
         const int TapSkip = 4;
         const int TapCount = 16;
         const double EndAfterLastClickSeconds = 0.5;
-        const string Footer = "\n\n<size=40>Hold A+B (J+K) for 1 s: menu</size>";
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Bootstrap()
@@ -34,20 +32,40 @@ namespace Downbeat
         HitInput input;
         RhythmClock clock;
         AudioSource beep;
-        Text label;
-        Image flash;
-        PressLog log;
-        string lastLogPath;
+        TimingTestView view;
+        PressLog log; // null unless a test is measuring
+        string lastLogName;
         bool placed;
+        bool viewStale = true;
 
         TestMenu.Item? running; // null while on the menu
         bool finished;
+        bool checkRound; // round 2 of Calibrate
+        bool startOnRelease;
         int rows;
         int presses;
         int clickCount;
         int shownStep; // last step whose time SongTime has reached, -1 before step 0
+        int startFrame;
+        int frames;
+        int lateFrames;
+        double refreshHz;
         TapScorer taps;
         PatternSequence patterns;
+
+        // The clock doesn't run in press to sound, so it still has the last test's count.
+        int SkippedClicks => running == TestMenu.Item.PressToSound ? 0 : clock.SkippedClicks;
+
+        // Per output. Includes the player's own habit of tapping early, so it is not the hardware delay.
+        double SavedDelayMs
+        {
+            get => PlayerPrefs.GetFloat("TapDelayMs." + menu.OutputLabel);
+            set
+            {
+                PlayerPrefs.SetFloat("TapDelayMs." + menu.OutputLabel, (float)value);
+                PlayerPrefs.Save();
+            }
+        }
 
         void Awake()
         {
@@ -58,7 +76,7 @@ namespace Downbeat
             beep.spatialBlend = 0f;
             beep.clip = RhythmClock.CreateClick("Beep", 2000f);
 
-            BuildCanvas();
+            view = new TimingTestView(transform);
             input = new HitInput();
             input.Pressed += OnPress;
         }
@@ -69,30 +87,37 @@ namespace Downbeat
         void OnDestroy()
         {
             input.Dispose();
-            log?.Dispose();
+            if (log != null) StopEarly();
         }
 
         void Start() => Place();
 
         void Update()
         {
-            // The head pose may not be tracked yet on the first frames, so place the text again once.
+            // The head pose may not be tracked yet on the first frames, so place the canvas again once.
             if (!placed && Time.unscaledTime > 1f) Place();
 
             if (running != null)
             {
                 if (exitHold.Update(input.BothHeld, Time.realtimeSinceStartupAsDouble))
                 {
-                    EndTest();
+                    ExitToMenu();
                 }
-                else if (clock.IsRunning)
+                else if (startOnRelease && !input.AccentHeld)
                 {
-                    TrackSteps();
+                    checkRound = menu.ResultOf(TestMenu.Item.Calibrate) == TestResult.CheckNotRun;
+                    StartRun();
+                }
+                else if (!finished)
+                {
+                    CountFrame();
+                    if (clock.IsRunning) TrackSteps();
                 }
             }
 
-            string text = running == null ? MenuText() : TestText();
-            if (text != label.text) label.text = text;
+            if (!viewStale) return;
+            viewStale = false;
+            UpdateView();
         }
 
         void OnPress(bool accent, double eventTime)
@@ -104,24 +129,34 @@ namespace Downbeat
             {
                 if (accent) StartSelected();
                 else menu.Next();
+                viewStale = true;
+                return;
+            }
+
+            if (finished)
+            {
+                // Wait for A's release, and let B cancel it, so A+B in either order only exits.
+                startOnRelease = accent && running == TestMenu.Item.Calibrate && !input.BothHeld;
                 return;
             }
 
             // BothHeld: this press is the second half of the exit gesture, not a measured press.
-            if (accent || finished || input.BothHeld) return;
+            if (accent || input.BothHeld) return;
 
             if (running == TestMenu.Item.PressToSound)
             {
                 beep.Play(); // deliberately unscheduled: this measures press-to-sound latency
                 presses++;
                 Log("hit", eventTime, frameRealtime, dsp, double.NaN, double.NaN);
+                viewStale = true;
                 if (presses >= PressToSoundCount) Finish();
             }
-            else if (running == TestMenu.Item.TapTest && clock.IsRunning)
+            else if (running == TestMenu.Item.Calibrate && clock.IsRunning)
             {
                 double songTime = clock.SongTimeAt(eventTime);
                 taps.Add(songTime);
                 Log("hit", eventTime, frameRealtime, dsp, songTime, clock.Pattern.UnitSeconds);
+                viewStale = true;
             }
         }
 
@@ -131,13 +166,26 @@ namespace Downbeat
             if (item == null) return;
 
             running = item;
+            checkRound = false;
+            StartRun();
+        }
+
+        void StartRun()
+        {
             finished = false;
+            startOnRelease = false;
+            viewStale = true;
             rows = 0;
             presses = 0;
+            frames = 0;
+            lateFrames = 0;
+            startFrame = Time.frameCount;
+            float xrHz = PressLog.XrRefreshRate();
+            refreshHz = xrHz > 0 ? xrHz : Screen.currentResolution.refreshRateRatio.value;
             log = PressLog.Open(menu.OutputLabel);
-            lastLogPath = log.FilePath;
+            lastLogName = Path.GetFileName(log.FilePath);
 
-            switch (item)
+            switch (running)
             {
                 case TestMenu.Item.SoundToPicture:
                     StartClocked(MeterPattern.Quarters("1 s", 60, 1), FlashCount);
@@ -145,7 +193,7 @@ namespace Downbeat
                 case TestMenu.Item.BeatStability:
                     StartClocked(MeterPattern.FourFour(Bpm), (int)(BeatStabilitySeconds * Bpm / 60));
                     break;
-                case TestMenu.Item.TapTest:
+                case TestMenu.Item.Calibrate:
                     MeterPattern fourFour = MeterPattern.FourFour(Bpm);
                     taps = new TapScorer(fourFour.UnitSeconds, TapCountIn, TapSkip, TapCount);
                     StartClocked(fourFour, TapCountIn + TapCount + 4); // 4 spare beats for missed taps
@@ -166,6 +214,13 @@ namespace Downbeat
             clock.StartPattern(pattern, clicks);
         }
 
+        void CountFrame()
+        {
+            if (Time.frameCount <= startFrame + 1) return; // these include the time spent starting the test
+            frames++;
+            if (TestResult.IsLateFrame(Time.unscaledDeltaTime, refreshHz)) lateFrames++;
+        }
+
         void TrackSteps()
         {
             double frameRealtime = Time.realtimeSinceStartupAsDouble;
@@ -177,12 +232,14 @@ namespace Downbeat
             {
                 shownStep++;
                 Log(StepButton(shownStep), frameRealtime, frameRealtime, dsp, songTime, pattern.UnitSeconds);
+                // Nothing on screen may follow the beat in Calibrate, or people tap to it, not the sound.
+                if (running != TestMenu.Item.Calibrate) viewStale = true;
             }
 
             if (running == TestMenu.Item.SoundToPicture)
-                flash.enabled = shownStep >= 0 && songTime < pattern.StepTime(shownStep) + FlashSeconds;
+                view.Flash = shownStep >= 0 && songTime < pattern.StepTime(shownStep) + FlashSeconds;
 
-            bool tapsDone = running == TestMenu.Item.TapTest && taps.IsDone;
+            bool tapsDone = running == TestMenu.Item.Calibrate && taps.IsDone;
             if (tapsDone || songTime >= pattern.StepTime(clickCount - 1) + EndAfterLastClickSeconds) Finish();
         }
 
@@ -199,97 +256,160 @@ namespace Downbeat
         void Finish()
         {
             clock.Stop();
-            flash.enabled = false;
+            view.Flash = false;
             finished = true;
+            viewStale = true;
+            menu.SetResult(running.Value, Judge());
+            CloseLog("complete");
         }
 
-        void EndTest()
+        TestResult Judge()
         {
-            Finish();
+            TestResult bad = TestResult.BadRun(SkippedClicks, lateFrames, frames);
+            if (bad != null) return bad;
+
+            switch (running)
+            {
+                case TestMenu.Item.SoundToPicture: return TestResult.Good("Needs video");
+                case TestMenu.Item.PatternCheck: return TestResult.Good("Done");
+                case TestMenu.Item.Calibrate:
+                    if (checkRound) return TestResult.CheckRound(taps.IsDone, taps.MedianMs - SavedDelayMs);
+                    TestResult result = TestResult.DelayRound(taps.IsDone, taps.StdDevMs);
+                    if (result == TestResult.CheckNotRun) SavedDelayMs = taps.MedianMs;
+                    return result;
+                default: return TestResult.Good("Needs recording");
+            }
+        }
+
+        void ExitToMenu()
+        {
+            if (!finished)
+            {
+                clock.Stop();
+                view.Flash = false;
+                StopEarly();
+            }
+            startOnRelease = false;
+            running = null;
+            viewStale = true;
+        }
+
+        void StopEarly()
+        {
+            menu.SetResult(running.Value, TestResult.StoppedEarly);
+            CloseLog("stopped");
+        }
+
+        void CloseLog(string status)
+        {
+            log.WriteInfo("status", status);
+            log.WriteInfo("late_frames", lateFrames, "0");
+            log.WriteInfo("frames", frames, "0");
+            log.WriteInfo("skipped_clicks", SkippedClicks, "0");
+            if (running == TestMenu.Item.Calibrate)
+            {
+                log.WriteInfo("median_ms", taps.MedianMs, "F3");
+                log.WriteInfo("sd_ms", taps.StdDevMs, "F3");
+                if (checkRound || menu.ResultOf(TestMenu.Item.Calibrate) == TestResult.CheckNotRun)
+                    log.WriteInfo("saved_delay_ms", SavedDelayMs, "F3");
+            }
             log.Dispose();
             log = null;
-            running = null;
         }
 
         void Log(string button, double eventRealtime, double frameRealtime, double dsp, double songTime, double unit) =>
-            log.Write(TestName(running.Value), rows++, button, eventRealtime, frameRealtime, dsp, songTime, unit);
+            log.Write(TestName(), rows++, button, eventRealtime, frameRealtime, dsp, songTime, unit);
 
-        static string TestName(TestMenu.Item item)
+        string TestName()
         {
-            switch (item)
+            switch (running)
             {
                 case TestMenu.Item.PressToSound: return "press_to_sound";
                 case TestMenu.Item.SoundToPicture: return "sound_to_picture";
                 case TestMenu.Item.BeatStability: return "beat_stability";
-                case TestMenu.Item.TapTest: return "tap_test";
+                case TestMenu.Item.Calibrate: return checkRound ? "tap_check" : "tap_test";
                 case TestMenu.Item.PatternCheck: return "pattern_check";
-                default: return item.ToString();
+                default: return running.ToString();
             }
         }
 
-        string MenuText()
+        void UpdateView()
         {
-            var text = new StringBuilder("<b>DOWNBEAT TIMING TEST</b>\n<size=40>B / J: next     A / K: select</size>\n\n");
-            AppendItem(text, TestMenu.Item.Output, $"Output: {menu.OutputLabel}");
-            AppendItem(text, TestMenu.Item.PressToSound, "Press to sound");
-            AppendItem(text, TestMenu.Item.SoundToPicture, "Sound to picture");
-            AppendItem(text, TestMenu.Item.BeatStability, "Beat stability (5 min)");
-            AppendItem(text, TestMenu.Item.TapTest, "Tap test");
-            AppendItem(text, TestMenu.Item.PatternCheck, "Pattern check");
-            if (lastLogPath != null) text.Append($"\n<size=30>Last log: {lastLogPath}</size>");
-            return text.ToString();
-        }
+            if (running == null)
+            {
+                view.ShowMenu(menu, lastLogName);
+                return;
+            }
 
-        void AppendItem(StringBuilder text, TestMenu.Item item, string name) =>
-            text.Append(menu.Selected == item ? $"<color=#FFD000>> {name} <</color>\n" : $"{name}\n");
+            string title = menu.Label(running.Value);
+            if (finished)
+            {
+                ShowResult(title, menu.ResultOf(running.Value));
+                return;
+            }
 
-        string TestText()
-        {
-            string body;
             switch (running)
             {
                 case TestMenu.Item.PressToSound:
-                    body = $"<b>Press to sound</b>\nPress B / J\n{presses} / {PressToSoundCount}";
+                    view.ShowCount(title, "Press B", PressToSoundCount / 5, presses / 5, presses,
+                        $"of {PressToSoundCount} presses", "");
                     break;
                 case TestMenu.Item.SoundToPicture:
-                    body = $"<b>Sound to picture</b>\nFlash {shownStep + 1} / {FlashCount}";
+                    view.ShowBlack($"{title}\nFlash {shownStep + 1} / {FlashCount}");
                     break;
                 case TestMenu.Item.BeatStability:
-                    double left = System.Math.Max(0, BeatStabilitySeconds - System.Math.Max(0, clock.SongTime));
-                    body = $"<b>Beat stability</b>\n{(int)left / 60}:{(int)left % 60:00} left";
+                    int left = (int)(BeatStabilitySeconds - clock.Pattern.StepTime(System.Math.Max(0, shownStep)));
+                    view.ShowNumber(title, "Keep the phone recording", $"{left / 60}:{left % 60:00}", "left", null, "");
                     break;
-                case TestMenu.Item.TapTest:
-                    body = finished
-                        ? $"<b>Tap test</b>\nMedian {taps.MedianMs:+0.0;-0.0} ms\nSD {taps.StdDevMs:0.0} ms\n" +
-                          $"<size=40>n = {taps.Errors.Count}, negative = early</size>"
-                        : shownStep < TapCountIn - 1
-                            ? $"<b>Tap test</b>\nCount-in {shownStep + 1}"
-                            : $"<b>Tap test</b>\nTap B / J on every beat\n{taps.Counted} / {TapCount}";
+                case TestMenu.Item.Calibrate:
+                    view.ShowCount(title, $"Round {(checkRound ? 2 : 1)} of 2\n4 clicks to listen,\nthen tap B",
+                        TapCount, taps.Counted, taps.Counted, $"of {TapCount} taps",
+                        "Lights follow your taps, not the beat");
                     break;
                 case TestMenu.Item.PatternCheck:
-                    body = PatternText();
-                    break;
-                default:
-                    body = "";
+                    MeterPattern pattern = patterns.Locate(System.Math.Max(0, shownStep), out int bar, out int step);
+                    if (shownStep < 0) view.ShowPattern(pattern, -1, "Get ready");
+                    else view.ShowPattern(pattern, step, $"Bar {bar + 1} of 4");
                     break;
             }
-
-            if (finished && running != TestMenu.Item.TapTest) body += "\nDone";
-            return body + Footer;
         }
 
-        string PatternText()
+        void ShowResult(string title, TestResult result)
         {
-            if (shownStep < 0) return "<b>Pattern check</b>\nGet ready";
-            MeterPattern pattern = patterns.Locate(shownStep, out int bar, out int stepInBar);
-            var text = new StringBuilder($"<b>{pattern.Name}</b>\nBar {bar + 1} / 4\n\n");
-            for (int step = 0; step < pattern.StepsPerBar; step++)
+            string why = result.IsRedo ? ". " + result.Text : "";
+            string late = $"Late frames {lateFrames}";
+
+            if (running == TestMenu.Item.SoundToPicture)
             {
-                string number = (step + 1).ToString();
-                if (pattern.IsAccent(step)) number = $"<color=#FFD000>{number}</color>";
-                text.Append(step == stepInBar && !finished ? $"<size=110><b>{number}</b></size> " : $"{number} ");
+                view.ShowBlack("Done. Stop the phone recording" + why + ".");
+                return;
             }
-            return text.ToString();
+
+            if (running != TestMenu.Item.Calibrate)
+            {
+                view.ShowNumber(title, "Test finished" + why, result.IsRedo ? "Redo" : "Done",
+                    running == TestMenu.Item.PatternCheck ? "" : "Stop the phone recording.",
+                    null, "", $"Skipped clicks {SkippedClicks}", late);
+                return;
+            }
+
+            string subtitle = (checkRound ? "Check round finished" : "Round 1 finished") + why;
+            string again = checkRound ? "Tap again." : "Tap again. Nothing saved.";
+            if (!taps.IsDone)
+                view.ShowNumber(title, subtitle, "Redo", again, null, "A: run again",
+                    $"{taps.Counted} of {TapCount} taps", late);
+            else if (checkRound)
+                view.ShowNumber(title, subtitle, TestResult.RemainderText(taps.MedianMs - SavedDelayMs),
+                    $"left after the fix. Limit is {TestResult.MaxRemainderMs} ms.", result, "A: run again",
+                    $"Your delay {SavedDelayMs:+0;-0;0} ms", $"Spread {taps.StdDevMs:0} ms", late);
+            else if (!result.IsRedo)
+                view.ShowNumber(title, subtitle, $"{taps.MedianMs:+0;-0;0} ms",
+                    $"is your delay, saved for {menu.OutputLabel}.", null, "A: check it",
+                    $"Spread {taps.StdDevMs:0} ms", late);
+            else
+                view.ShowNumber(title, subtitle, "Redo",
+                    result == TestResult.Uneven ? "Too uneven, tap again. Nothing saved." : again, null, "A: run again",
+                    $"Spread {taps.StdDevMs:0.0} ms", $"Limit {TestResult.MaxSpreadMs} ms", late);
         }
 
         void Place()
@@ -300,49 +420,8 @@ namespace Downbeat
             if (forward.sqrMagnitude < 1e-4f) forward = Vector3.forward;
             forward.Normalize();
 
-            label.canvas.transform.SetPositionAndRotation(position + forward * 2f, Quaternion.LookRotation(forward));
+            view.MoveTo(position + forward * 2f, Quaternion.LookRotation(forward));
             placed = Time.unscaledTime > 1f;
-        }
-
-        void BuildCanvas()
-        {
-            var canvasObject = new GameObject("Timing Test Canvas", typeof(Canvas));
-            canvasObject.transform.SetParent(transform, false);
-            canvasObject.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
-            var rect = (RectTransform)canvasObject.transform;
-            rect.sizeDelta = new Vector2(1400, 900);
-            rect.localScale = Vector3.one * 0.001f; // 1 unit = 1 mm: 1.4 x 0.9 m at 2 m
-
-            CreateImage(rect, "Background", Color.black);
-            flash = CreateImage(rect, "Flash", Color.white);
-            flash.enabled = false;
-
-            label = Stretch(new GameObject("Label", typeof(Text)), rect).GetComponent<Text>();
-            label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            label.fontSize = 64; // capitals about 45 mm tall, about 1.3 degrees at 2 m
-            label.alignment = TextAnchor.MiddleCenter;
-            label.color = new Color(0.85f, 0.85f, 0.85f);
-            label.supportRichText = true;
-            label.horizontalOverflow = HorizontalWrapMode.Wrap;
-            label.verticalOverflow = VerticalWrapMode.Overflow;
-        }
-
-        static Image CreateImage(RectTransform parent, string name, Color color)
-        {
-            var image = Stretch(new GameObject(name, typeof(Image)), parent).GetComponent<Image>();
-            image.color = color;
-            return image;
-        }
-
-        static GameObject Stretch(GameObject child, RectTransform parent)
-        {
-            var rect = (RectTransform)child.transform;
-            rect.SetParent(parent, false);
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = Vector2.zero;
-            return child;
         }
     }
 }
