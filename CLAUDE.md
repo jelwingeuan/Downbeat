@@ -27,19 +27,30 @@ $ADB install -r Builds/DownbeatTiming.apk
 $ADB pull /sdcard/Android/data/com.offbeatstudios.downbeattiming/files/ <dest>   # timing CSVs
 ```
 
-Never judge timing in the Editor: asset refreshes stall it for up to a second. CSVs start with `#` header lines.
+Never judge timing in the Editor: asset refreshes stall it for up to a second.
 
 ## Rhythm code architecture (`Assets/Downbeat`)
 
 - **Assemblies:** `Downbeat` (runtime, `Scripts/`) and `Downbeat.Tests` (Edit Mode only, `Tests/`).
-- **Pure C# classes:** `MeterPattern`, `TimingStats` and `DspSmoother` use no UnityEngine, so they are fully unit-tested. Keep timing maths in classes like these, not in MonoBehaviours.
+- **Pure C# classes:** `MeterPattern`, `TimingStats`, `DspSmoother` and `TestResult` use no UnityEngine, so they are fully unit-tested. Keep timing maths in classes like these, not in MonoBehaviours.
 - **`MeterPattern`:** a bar is a list of groups (e.g. `[2,2,3]`). The accent falls on the first step of each group. `bpm` is always the quarter-note tempo, also for eighth-note patterns.
 - **`RhythmClock`:** the MonoBehaviour that owns song time.
-  - Schedules clicks with `AudioSource.PlayScheduled` on `AudioSettings.dspTime`.
+  - Schedules clicks with `AudioSource.PlayScheduled` on `AudioSettings.dspTime`. `StartPattern(pattern, clicks)` stops clicking after that many.
+  - `SkippedClicks` counts the clicks a stall made too late to play.
   - Exposes `SongTime`, a smoothed audio clock that never runs backwards.
   - `SongTimeAt(realtime)` converts an input event's `realtimeSinceStartup` timestamp.
   - `ClickScheduled` fires up to 0.2 s *before* a click sounds. Visuals must wait until `SongTime >= StepTime(step)`.
 - **`DspSmoother`:** averages `dspTime - realtime` over 60 frames. It lags the true audio position by about half a DSP buffer, so per-device audio offsets must come from calibration, never from hard-coded numbers.
+
+## Timing test app
+
+`TimingTest` runs the tests, `TimingTestView` draws the canvas, and `TestResult` holds the pass and Redo limits. Design: `docs/superpowers/specs/2026-12-23-timing-test-v2-design.md`.
+
+- **Calibrate:** round 1 (`tap_test` rows) saves the median tap error in PlayerPrefs as `TapDelayMs.speaker` or `TapDelayMs.wired`, if all 16 taps came and their SD is 35 ms or less. Round 2 (`tap_check` rows) passes if its median minus that delay is within ±15 ms. The delay includes the player's own habit of tapping early, so it is not the hardware delay.
+- **Redo:** any skipped click, or over 1% of frames longer than 1.5 display frames. Results are kept until the app closes.
+- **While calibrating, nothing on screen may change on the beat**, only on a tap. Otherwise people tap to the picture.
+- **CSVs:** one file per run or round. `#` lines hold the device info before the rows and the result after them. `error_ms` and `median_ms` are raw, before the saved delay is subtracted. A file with no `# status=` line is unfinished, because the Quest can kill the app without warning.
+- **Fonts and textures** are in `Resources`. The two SDF font assets are static and hold ASCII only. To add characters, turn on Include Font Data for the `.ttf` and make them again.
 
 ## Timing rules
 
