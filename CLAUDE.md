@@ -46,7 +46,7 @@ Never judge timing in the Editor: asset refreshes stall it for up to a second.
 
 `TimingTest` runs the tests, `TimingTestView` draws the canvas, and `TestResult` holds the pass and Redo limits. Design: `docs/superpowers/specs/2026-12-23-timing-test-v2-design.md`.
 
-- **Calibrate:** round 1 (`tap_test` rows) saves the median tap error in PlayerPrefs as `TapDelayMs.speaker` or `TapDelayMs.wired`, if all 16 taps came and their SD is 35 ms or less. Round 2 (`tap_check` rows) passes if the SD is again 35 ms or less and its median minus that delay is within ±15 ms. The delay includes the player's own habit of tapping early, so it is not the hardware delay.
+- **Calibrate:** round 1 (`tap_test` rows) saves the median tap error in PlayerPrefs as `TapDelayMs.speaker` or `TapDelayMs.wired`, if all 40 taps came and their SD is 35 ms or less. Round 2 (`tap_check` rows) passes if the SD is again 35 ms or less and its median minus that delay is within ±15 ms. The delay includes the player's own habit of tapping early, so it is not the hardware delay.
 - **Redo:** any skipped click, or over 1% of frames longer than 1.5 display frames. Results are kept until the app closes.
 - **While calibrating, nothing on screen may change on the beat**, only on a tap. Otherwise people tap to the picture.
 - **CSVs:** one file per run or round. `#` lines hold the device info before the rows and the result after them. `error_ms` and `median_ms` are raw, before the saved delay is subtracted. A file with no `# status=` line is unfinished, because the Quest can kill the app without warning.

@@ -16,7 +16,8 @@ namespace Downbeat
         const double BeatStabilitySeconds = 300;
         const int TapCountIn = 4;
         const int TapSkip = 4;
-        const int TapCount = 16;
+        // 36 scored: with 12, a simulated 20 ms tapper failed the check by chance about 1 time in 5, now 1 in 25.
+        const int TapCount = 40;
         const double EndAfterLastClickSeconds = 0.5;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -196,7 +197,7 @@ namespace Downbeat
                 case TestMenu.Item.Calibrate:
                     MeterPattern fourFour = MeterPattern.FourFour(Bpm);
                     taps = new TapScorer(fourFour.UnitSeconds, TapCountIn, TapSkip, TapCount);
-                    StartClocked(fourFour, TapCountIn + TapCount + 4); // 4 spare beats for missed taps
+                    StartClocked(fourFour, TapCountIn + TapCount + 8); // 8 spare beats for missed taps
                     break;
                 case TestMenu.Item.PatternCheck:
                     patterns = new PatternSequence("Pattern check",
@@ -363,7 +364,7 @@ namespace Downbeat
                     break;
                 case TestMenu.Item.Calibrate:
                     view.ShowCount(title, $"Round {(checkRound ? 2 : 1)} of 2\n4 clicks to listen,\nthen tap B",
-                        TapCount, taps.Counted, taps.Counted, $"of {TapCount} taps",
+                        TapCount / 4, taps.Counted / 4, taps.Counted, $"of {TapCount} taps",
                         "Lights follow your taps, not the beat");
                     break;
                 case TestMenu.Item.PatternCheck:

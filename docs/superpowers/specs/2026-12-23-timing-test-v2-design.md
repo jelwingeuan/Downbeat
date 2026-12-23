@@ -12,7 +12,8 @@ Today it cannot check its own pass mark (tap median within ±15 ms after correct
 ## Goals
 
 1. **Calibrate, then check.** Replaces the tap test.
-   - Round 1: 4 count-in clicks, then 16 taps at 100 BPM. The first 4 taps are warm-up. The median is the player's delay.
+   - Round 1: 4 count-in clicks, then 40 taps at 100 BPM. The first 4 taps are warm-up. The median is the player's delay. The wheel has 10 segments, one per 4 taps.
+     - Why 40: in mock-player simulation, with 12 scored taps an honest player with 20 ms tap spread failed the ±15 ms check about 1 time in 5 by chance; 36 scored taps bring that to about 1 in 25. This assumes each tap drifts a little with the one before (lag-1 correlation 0.3); with independent taps it is 1 in 8 and 1 in 100.
    - Spread (SD) above 35 ms: "Too uneven, tap again". Nothing is saved.
    - Otherwise the delay is saved for this output (speaker or wired) and A starts round 2.
    - Round 2: the same taps with the delay subtracted. PASS if the spread is 35 ms or less and the median is within ±15 ms, else REDO.
