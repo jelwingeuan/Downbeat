@@ -22,6 +22,7 @@ unity command test run --mode editor --filter Downbeat.Tests.TimingStatsTests --
 unity command build run --profile-name "Meta Quest" --output-path Builds/DownbeatTiming.apk --options '["DetailedBuildReport"]' --confirm true --project-path .
 unity command build status --project-path .
 
+# macOS path; on Windows, adb is in the same SDK/platform-tools folder of the Editor install
 ADB=/Applications/Unity/Hub/Editor/6000.3.31f1/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb
 $ADB install -r Builds/DownbeatTiming.apk
 $ADB pull /sdcard/Android/data/com.offbeatstudios.downbeattiming/files/ <dest>   # timing CSVs
