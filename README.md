@@ -88,4 +88,4 @@ This project has no open-source licence. All rights stay with the Offbeat Studio
 - [Barlow Condensed](https://github.com/jpt/barlow) and Liberation Sans fonts: SIL Open Font License 1.1.
 - XR Interaction Toolkit samples and TextMesh Pro files: © Unity Technologies, Unity Companion License.
 - The sample emoji in `Assets/TextMesh Pro/Sprites`: EmojiOne, under its own terms.
-- Unity's project template files (`Assets/TutorialInfo`, `Assets/Readme.asset`) and the `unity-pipeline` skill in `.claude` and `.github`: © Unity Technologies, under Unity's own terms.
+- Unity's project template files (`Assets/TutorialInfo`, `Assets/Readme.asset`) and the Unity Pipeline guide in `tools/unity-pipeline`: © Unity Technologies, under Unity's own terms.
