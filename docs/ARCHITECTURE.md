@@ -1,6 +1,6 @@
-# CLAUDE.md
+# Architecture
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+How the Downbeat! code works, with the commands, timing rules and known traps.
 
 ## Project
 

@@ -77,7 +77,7 @@ There are no automatic checks on GitHub yet, so run these before you push.
 ## Work on the code
 
 - Our code is in `Assets/Downbeat`. The other folders in `Assets` hold Unity's own files and settings.
-- [CLAUDE.md](CLAUDE.md) explains the architecture, the timing rules and the known traps.
+- [The architecture notes](docs/ARCHITECTURE.md) explain the code structure, the timing rules and the known traps.
 - [The timing test design](docs/superpowers/specs/2026-12-23-timing-test-v2-design.md) explains why each test works the way it does.
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/), for example `fix(clock): queue clicks 1 s ahead`.
 
