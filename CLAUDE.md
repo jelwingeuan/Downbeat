@@ -39,7 +39,7 @@ Never judge timing in the Editor: asset refreshes stall it for up to a second.
   - `SkippedClicks` counts the clicks a stall made too late to play.
   - Exposes `SongTime`, a smoothed audio clock that never runs backwards.
   - `SongTimeAt(realtime)` converts an input event's `realtimeSinceStartup` timestamp.
-  - `ClickScheduled` fires up to 0.2 s *before* a click sounds. Visuals must wait until `SongTime >= StepTime(step)`.
+  - `ClickScheduled` fires up to 1 s *before* a click sounds. Visuals must wait until `SongTime >= StepTime(step)`.
 - **`DspSmoother`:** averages `dspTime - realtime` over 60 frames. It lags the true audio position by about half a DSP buffer, so per-device audio offsets must come from calibration, never from hard-coded numbers.
 
 ## Timing test app

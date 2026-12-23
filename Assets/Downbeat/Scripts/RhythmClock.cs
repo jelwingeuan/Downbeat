@@ -7,12 +7,13 @@ namespace Downbeat
     [DefaultExecutionOrder(-100)] // so other scripts read this frame's SongTime
     public sealed class RhythmClock : MonoBehaviour
     {
-        const double LookAheadSeconds = 0.2;
+        // Also the longest stall that loses no click. 1 s of eighths at 200 per minute uses 5 of the 8 sources.
+        const double LookAheadSeconds = 1.0;
         const int PoolSize = 8;
         const float ClickSeconds = 0.03f;
 
         /// <summary>
-        /// Step and its dsp time. Raised when the click is scheduled, up to 0.2 s BEFORE it sounds.
+        /// Step and its dsp time. Raised when the click is scheduled, up to 1 s BEFORE it sounds.
         /// Not raised for skipped clicks.
         /// </summary>
         public event Action<int, double> ClickScheduled;
