@@ -50,6 +50,7 @@ namespace Downbeat
         int startFrame;
         int frames;
         int lateFrames;
+        int lateFlashes;
         double refreshHz;
         TapScorer taps;
         PatternSequence patterns;
@@ -186,6 +187,7 @@ namespace Downbeat
             presses = 0;
             frames = 0;
             lateFrames = 0;
+            lateFlashes = 0;
             startFrame = Time.frameCount;
             float xrHz = PressLog.XrRefreshRate();
             refreshHz = xrHz > 0 ? xrHz : Screen.currentResolution.refreshRateRatio.value;
@@ -239,6 +241,8 @@ namespace Downbeat
             while (shownStep + 1 < clickCount && songTime >= pattern.StepTime(shownStep + 1))
             {
                 shownStep++;
+                if (running == TestMenu.Item.SoundToPicture &&
+                    TestResult.IsLateFrame(songTime - pattern.StepTime(shownStep), refreshHz)) lateFlashes++;
                 Log(StepButton(shownStep), frameRealtime, frameRealtime, dsp, songTime, pattern.UnitSeconds);
                 // Nothing on screen may follow the beat in Calibrate, or people tap to it, not the sound.
                 if (running != TestMenu.Item.Calibrate) viewStale = true;
@@ -278,7 +282,8 @@ namespace Downbeat
 
             switch (running)
             {
-                case TestMenu.Item.SoundToPicture: return TestResult.Good("Needs video");
+                case TestMenu.Item.SoundToPicture:
+                    return lateFlashes > 0 ? TestResult.LateFlash : TestResult.Good("Needs video");
                 case TestMenu.Item.PatternCheck: return TestResult.Good("Done");
                 case TestMenu.Item.Calibrate:
                     if (checkRound) return TestResult.CheckRound(taps.IsDone, taps.StdDevMs, taps.MedianMs - SavedDelayMs);
@@ -314,6 +319,7 @@ namespace Downbeat
             log.WriteInfo("late_frames", lateFrames, "0");
             log.WriteInfo("frames", frames, "0");
             log.WriteInfo("skipped_clicks", SkippedClicks, "0");
+            if (running == TestMenu.Item.SoundToPicture) log.WriteInfo("late_flashes", lateFlashes, "0");
             if (running == TestMenu.Item.Calibrate)
             {
                 log.WriteInfo("median_ms", taps.MedianMs, "F3");

@@ -21,6 +21,7 @@ Today it cannot check its own pass mark (tap median within ±15 ms after correct
    Not run, Needs recording, Needs video, PASS, Redo, Stopped early or Done.
    - A run is marked Redo if the clock skipped any click, or if more than 1% of frames were late.
    - A late frame took over 1.5 times the display's frame time.
+   - Sound to picture is also marked Redo if any flash came more than 1.5 frame times after its click time.
 3. **New look: the deck's purple neon** (combat mockups, slides 24-25 and 37), not the GDD's grungy PS2.
    - Dark violet panel, neon-outlined boxes with cut corners, and the deck's rhythm wheel.
    - The wheel has one equal segment per beat, because the beats are equal. Magenta arcs outside it mark the groups (2+3).
