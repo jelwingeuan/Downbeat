@@ -93,6 +93,12 @@ namespace Downbeat
 
         void Start() => Place();
 
+        // The audio clock stops while the Quest app sleeps, so no click counts as skipped and the recording has a hole.
+        void OnApplicationPause(bool paused)
+        {
+            if (paused && log != null) ExitToMenu();
+        }
+
         void Update()
         {
             // The head pose may not be tracked yet on the first frames, so place the canvas again once.
