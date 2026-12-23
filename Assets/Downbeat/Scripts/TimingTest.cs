@@ -408,9 +408,13 @@ namespace Downbeat
                     $"is your delay, saved for {menu.OutputLabel}.", null, "A: check it",
                     $"Spread {taps.StdDevMs:0} ms", late);
             else
+            {
+                bool uneven = result == TestResult.Uneven;
+                string spread = $"Spread {taps.StdDevMs:0.0} ms";
                 view.ShowNumber(title, subtitle, "Redo",
-                    result == TestResult.Uneven ? "Too uneven, tap again. Nothing saved." : again, null, "A: run again",
-                    $"Spread {taps.StdDevMs:0.0} ms", $"Limit {TestResult.MaxSpreadMs} ms", late);
+                    uneven ? "Too uneven, tap again. Nothing saved." : again, null, "A: run again",
+                    uneven ? new[] { spread, $"Limit {TestResult.MaxSpreadMs} ms", late } : new[] { spread, late });
+            }
         }
 
         void Place()
