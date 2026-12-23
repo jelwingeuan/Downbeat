@@ -195,7 +195,8 @@ namespace Downbeat
             switch (running)
             {
                 case TestMenu.Item.SoundToPicture:
-                    StartClocked(MeterPattern.Quarters("1 s", 60, 1), FlashCount);
+                    // Not 60 BPM: 1 s is exactly 72 frames at 72 Hz, so every flash would get the same frame wait.
+                    StartClocked(MeterPattern.Quarters("59 BPM", 59, 1), FlashCount);
                     break;
                 case TestMenu.Item.BeatStability:
                     StartClocked(MeterPattern.FourFour(Bpm), (int)(BeatStabilitySeconds * Bpm / 60));
