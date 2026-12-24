@@ -2,21 +2,22 @@
 
 A first-person VR rhythm-action game for Meta Quest that teaches odd time signatures (4/4 → 3/4 → 5/8 → 7/8). It is a final year project at MMU by Offbeat Studios, a team of four students.
 
-![Three screens from the timing test: the menu, a 7/8 bar grouped 2+2+3, and a calibration pass](docs/images/timing-test.png)
+![Three screens from the 4/4 tutorial: the ready screen, a perfect accent on beat 1, and the results](docs/images/tutorial.png)
 
-*Screens from the Unity Editor, played by a simulated player. The red "Redo" is a freeze we caused on purpose.*
+*Screens from the Unity Editor, played by a simulated player.*
 
 ## Status
 
-**There is no game to play yet.** This repo holds the rhythm clock and a headset timing test, which measures how late sound and picture arrive so the game can judge hits fairly.
+**The 4/4 tutorial is playable.** You hit along to a rock track, get a grade for every beat, and see your results at the end. A calibration step measures your delay first, so the grades are fair.
 
 | Part | State |
 |---|---|
 | Rhythm clock and 4/4, 3/4, 5/8 and 7/8 patterns | Done |
-| Timing test app | Done, tested in the Editor with a simulated player |
-| Unit tests | 67 Edit Mode tests, all passing on 23 December 2026 |
-| Real delay numbers from Quest 2 and Quest 3 | Not measured yet. The app has not run on a headset |
-| Scoring, combat and art | Start in January 2027 |
+| Calibration | Done, tested in the Editor with a simulated player |
+| 4/4 tutorial with grades, combo and results | Done, tested in the Editor with simulated players |
+| Unit tests | 102 Edit Mode tests, all passing on 24 December 2026 |
+| Running on a headset | Not tried yet |
+| Virtual bass, 5/8 encounter, combat and art | Start in January 2027 |
 
 ## Set up
 
@@ -28,7 +29,7 @@ A first-person VR rhythm-action game for Meta Quest that teaches odd time signat
    ```
 
 3. In Unity Hub, choose **Add project from disk** and pick the folder. The first open takes a while, because Unity downloads the packages.
-4. Open `Assets/Scenes/SampleScene.unity` and press Play. The timing test builds its own screen.
+4. Open `Assets/Scenes/SampleScene.unity` and press Play. The app builds its own screens.
 
 In the Editor, **J** stands for the B button and **K** for the A button.
 
@@ -44,29 +45,43 @@ If the build says Android SDK Platform 32 is missing, install it with `sdkmanage
 
 The app installs as `com.offbeatstudios.downbeattiming`.
 
-## Use the timing test
+## Play
 
 On the right controller: **B** moves down the menu, **A** selects, and holding **A+B** for one second goes back.
 
-| Test | What you do | What it measures |
-|---|---|---|
-| Press to sound | Press B 50 times while a phone records | Delay from button to beep |
-| Sound to picture | Film 30 flashes at 240 fps | Gap between sound and picture |
-| Beat stability | Record 5 minutes of clicks | Whether the beat drifts |
-| Calibrate | Tap 40 beats, then 40 more to check | Your delay, and whether correcting for it works (within ±15 ms) |
-| Pattern check | Listen to 5/8 and 7/8 | Accents and groupings sound right |
+1. Set **Output** to speaker or wired. Plug headphones in before you open the app, and don't use Bluetooth, which adds its own delay.
+2. Run **Calibrate**. Tap 40 beats, then 40 more to check. It saves your delay for that output.
+3. Open **Tutorial 4/4** and press **A**. After READY, 3, 2, 1, the song starts.
 
-- Set **Output** to speaker or wired first. Plug headphones in before you open the app, and don't use Bluetooth, which adds its own delay.
-- Set the headset's auto sleep to longer than 5 minutes. If the headset sleeps, the test stops early.
-- **Redo** means run it again, and says why. Either something spoiled the run, or the calibration check missed the ±15 ms limit.
+In the tutorial, a numbered ring comes out at a random one of four spots. Press when it closes on the circle.
 
-Each run saves a CSV file on the headset. Copy them to your computer with:
+| Bars | What to press |
+|---|---|
+| 1 to 4 | **B** (Hit) on every beat |
+| 5 to 16 | **A** (Accent) on beat 1, **B** on beats 2, 3 and 4 |
+
+| Grade | How close to the beat |
+|---|---|
+| Perfect | 30 ms |
+| Great | 50 ms |
+| Good | 70 ms |
+| Mid | 90 ms |
+| Bad | 120 ms |
+| Terrible | Further away |
+
+The score counts beats from Perfect to Mid with the right button. These limits are starting values, to be tuned with real players.
+
+Each calibration round and each song saves a CSV file on the headset. Copy them to your computer with:
 
 ```bash
 adb pull /sdcard/Android/data/com.offbeatstudios.downbeattiming/files/ timing-logs
 ```
 
 `adb` comes with Unity, in `PlaybackEngines/AndroidPlayer/SDK/platform-tools`.
+
+## If Quest support switches off
+
+Opening the project on the PC platform makes Unity turn off Meta Quest Support and some controller profiles, and a Quest build then fails. Don't commit changes to `Assets/XR/Settings/OpenXR Package Settings.asset` or `ProjectSettings/BuildProfileUtilityOpenXR.asset` that come from there. Keep `com.unity.xr.openxr` at 1.19.0 or newer.
 
 ## Run the unit tests
 
@@ -78,7 +93,8 @@ There are no automatic checks on GitHub yet, so run these before you push.
 
 - Our code is in `Assets/Downbeat`. The other folders in `Assets` hold Unity's own files and settings.
 - [The architecture notes](docs/ARCHITECTURE.md) explain the code structure, the timing rules and the known traps.
-- [The timing test design](docs/superpowers/specs/2026-12-23-timing-test-v2-design.md) explains why each test works the way it does.
+- [The timing test design](docs/superpowers/specs/2026-12-23-timing-test-v2-design.md) explains why Calibrate works the way it does. The other tests it describes were removed; the last commit with them is `b6225c0`.
+- `tools/music/tutorial44.py` makes the tutorial's track, our own original. To use another one, replace `Assets/Downbeat/Resources/Music/Tutorial44.wav` with a 120 BPM file that starts exactly on beat 1.
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/), for example `fix(clock): queue clicks 1 s ahead`.
 
 ## Licence and credits
