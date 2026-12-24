@@ -299,9 +299,11 @@ namespace Downbeat.Tests
 
         [TestCase(-0.04, 40, 10, "Mostly early")]
         [TestCase(0.04, 40, 10, "Mostly late")]
-        [TestCase(0.04, 20, 10, "Even")] // twice as many is not enough
+        [TestCase(0.04, 9, 0, "Mostly late")]
+        [TestCase(0.04, 8, 0, "Even")] // an eighth of the beats is not enough
+        [TestCase(0.04, 28, 20, "Even")]
         [TestCase(0.02, 40, 0, "Even")] // Perfect leans to neither side
-        public void Lean_NeedsMoreThanTwiceAsManyOnOneSide(double error, int count, int opposite, string expected)
+        public void Lean_NeedsAMarginOfMoreThanAnEighthOfTheBeats(double error, int count, int opposite, string expected)
         {
             HitJudge judge = NewJudge();
             Play(judge, 0, count, error);

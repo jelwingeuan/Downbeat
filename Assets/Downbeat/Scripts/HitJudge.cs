@@ -76,7 +76,9 @@ namespace Downbeat
 
         public int Count(Grade grade) => counts[(int)grade];
 
-        public string Lean => Early > 2 * Late ? "Mostly early" : Late > 2 * Early ? "Mostly late" : "Even";
+        /// <summary>One side has to lead by more than an eighth of the beats, or one stray hit would name it.</summary>
+        public string Lean =>
+            Math.Abs(Early - Late) <= Beats / 8 ? "Even" : Early > Late ? "Mostly early" : "Mostly late";
 
         /// <summary>The only place that decides which button a beat wants.</summary>
         public bool WantsAccent(int beat) => beat >= firstAccentBeat && pattern.IsAccent(beat);
