@@ -14,7 +14,6 @@ namespace Downbeat
         public static readonly TestResult CheckNotRun = new TestResult("Check not run");
         public static readonly TestResult TooFewTaps = Redo("too few taps");
         public static readonly TestResult Uneven = Redo("uneven");
-        public static readonly TestResult LateFlash = Redo("late flash");
 
         public string Text { get; }
         public bool IsGood { get; private set; }

@@ -8,8 +8,8 @@ namespace Downbeat.Tests
         public void Next_WrapsFromLastItemToFirst()
         {
             var menu = new TestMenu();
-            for (int i = 0; i < 5; i++) menu.Next();
-            Assert.AreEqual(TestMenu.Item.PatternCheck, menu.Selected);
+            menu.Next();
+            Assert.AreEqual(TestMenu.Item.Calibrate, menu.Selected);
             menu.Next();
             Assert.AreEqual(TestMenu.Item.Output, menu.Selected);
         }
@@ -30,7 +30,7 @@ namespace Downbeat.Tests
         {
             var menu = new TestMenu();
             menu.Next();
-            Assert.AreEqual(TestMenu.Item.PressToSound, menu.Activate());
+            Assert.AreEqual(TestMenu.Item.Calibrate, menu.Activate());
             Assert.AreEqual("speaker", menu.OutputLabel);
         }
 
@@ -38,18 +38,17 @@ namespace Downbeat.Tests
         public void Results_AreKeptPerOutput_AndReplacedByTheLatest()
         {
             var menu = new TestMenu();
-            Assert.AreSame(TestResult.NotRun, menu.ResultOf(TestMenu.Item.PressToSound));
+            Assert.AreSame(TestResult.NotRun, menu.ResultOf(TestMenu.Item.Calibrate));
 
-            menu.SetResult(TestMenu.Item.PressToSound, TestResult.Good("Needs recording"));
+            menu.SetResult(TestMenu.Item.Calibrate, TestResult.Good("+3 ms PASS"));
             menu.Activate(); // to wired
-            Assert.AreSame(TestResult.NotRun, menu.ResultOf(TestMenu.Item.PressToSound));
-            menu.SetResult(TestMenu.Item.PressToSound, TestResult.StoppedEarly);
+            Assert.AreSame(TestResult.NotRun, menu.ResultOf(TestMenu.Item.Calibrate));
+            menu.SetResult(TestMenu.Item.Calibrate, TestResult.StoppedEarly);
 
             menu.Activate(); // back to speaker
-            Assert.AreEqual("Needs recording", menu.ResultOf(TestMenu.Item.PressToSound).Text);
-            Assert.AreSame(TestResult.NotRun, menu.ResultOf(TestMenu.Item.BeatStability));
-            menu.SetResult(TestMenu.Item.PressToSound, TestResult.StoppedEarly);
-            Assert.AreSame(TestResult.StoppedEarly, menu.ResultOf(TestMenu.Item.PressToSound));
+            Assert.AreEqual("+3 ms PASS", menu.ResultOf(TestMenu.Item.Calibrate).Text);
+            menu.SetResult(TestMenu.Item.Calibrate, TestResult.StoppedEarly);
+            Assert.AreSame(TestResult.StoppedEarly, menu.ResultOf(TestMenu.Item.Calibrate));
         }
     }
 }

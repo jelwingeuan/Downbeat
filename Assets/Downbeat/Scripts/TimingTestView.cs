@@ -37,10 +37,8 @@ namespace Downbeat
 
         readonly TMP_FontAsset bold = Resources.Load<TMP_FontAsset>("Fonts/BarlowCondensed-Bold SDF");
         readonly TMP_FontAsset medium = Resources.Load<TMP_FontAsset>("Fonts/BarlowCondensed-Medium SDF");
-        readonly Sprite backdrop = LoadSprite("Backdrop");
 
         readonly RectTransform canvas;
-        readonly Image background, flash;
         readonly TMP_Text title, subtitle, footLeft, footRight;
         readonly RectTransform menuGroup, wheelGroup, patternGroup, numberGroup;
 
@@ -71,9 +69,7 @@ namespace Downbeat
             canvas.sizeDelta = new Vector2(Width, Height);
             canvas.localScale = Vector3.one * 0.001f; // 1 unit = 1 mm: 1.4 x 0.9 m at 2 m
 
-            background = AddImage(canvas, null, Width / 2, Height / 2, Width, Height);
-            flash = AddImage(canvas, null, Width / 2, Height / 2, Width, Height);
-            flash.enabled = false;
+            AddImage(canvas, "Backdrop", Width / 2, Height / 2, Width, Height);
             title = AddText(canvas, 80, 130, 76, bold, White);
             subtitle = AddText(canvas, 80, 186, 46, medium, Dim);
             footLeft = AddText(canvas, 80, 836, 42, medium, Dim);
@@ -125,9 +121,6 @@ namespace Downbeat
             for (int i = 0; i < stats.Length; i++)
                 stats[i] = AddText(numberGroup, new[] { 84, 600, 980 }[i], 692, 54, bold, White);
         }
-
-        /// <summary>Full white over the whole canvas, under the text.</summary>
-        public bool Flash { set => flash.enabled = value; }
 
         public void MoveTo(Vector3 position, Quaternion rotation) => canvas.SetPositionAndRotation(position, rotation);
 
@@ -229,14 +222,8 @@ namespace Downbeat
             for (int i = 0; i < stats.Length; i++) stats[i].text = i < statTexts.Length ? statTexts[i] : "";
         }
 
-        /// <summary>Plain black behind the flash.</summary>
-        public void ShowBlack(string text) => Begin("", text, null, "");
-
         void Begin(string titleText, string subtitleText, string left, string right, params RectTransform[] visible)
         {
-            bool black = visible.Length == 0;
-            background.sprite = black ? null : backdrop;
-            background.color = black ? Color.black : Color.white;
             title.text = titleText;
             subtitle.text = subtitleText;
             footLeft.text = left ?? "Hold A+B: menu";
