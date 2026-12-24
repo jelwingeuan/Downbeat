@@ -151,7 +151,7 @@ namespace Downbeat
             result = newResult;
             resultAt = Now;
             textStale = true;
-            stage.Burst(newResult.Value);
+            stage.React(newResult.Value);
         }
 
         void Finish()

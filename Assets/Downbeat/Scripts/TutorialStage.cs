@@ -7,7 +7,8 @@ namespace Downbeat
 {
     /// <summary>
     /// The tutorial's play screen, in the open around the player: beat rings on both sides, the count-in and grades
-    /// in the middle, and a fretboard on the floor. Sizes are in mm, right and down from each canvas's origin.
+    /// in the middle, and a fretboard on the floor with the amp at its far end. Sizes are in mm, right and down from
+    /// each canvas's origin.
     /// </summary>
     public sealed class TutorialStage
     {
@@ -28,6 +29,7 @@ namespace Downbeat
         readonly TMP_Text word, note, combo, prompt, bar;
         readonly RectTransform progress;
         readonly CanvasGroup glow;
+        readonly PassiveAmp amp;
 
         HitJudge judge;
         int[] spots;
@@ -48,7 +50,7 @@ namespace Downbeat
             prompt = AddText(play, 0, -285, 64, Bold, White, 0.5f);
             word = AddText(play, 0, -20, 140, Bold, White, 0.5f);
             note = AddText(play, 0, 55, 64, Medium, White, 0.5f);
-            combo = AddText(play, 0, 145, 60, Bold, Dim, 0.5f);
+            combo = AddText(play, 0, 132, 60, Bold, Dim, 0.5f);
             for (int i = 0; i < rings.Length; i++)
                 rings[i] = new BeatRing(play, Spots[i].x, Spots[i].y, Spots[i].z, Spots[i].radius);
 
@@ -64,8 +66,10 @@ namespace Downbeat
             for (int i = 0; i < 4; i++) // the lowest string is the thickest
                 AddImage(neck, null, -330 + 220 * i, -length / 2, 18 - 3 * i, length).color = Dim;
 
+            amp = new PassiveAmp(parent);
             play.gameObject.SetActive(false);
             neck.gameObject.SetActive(false);
+            amp.Visible = false;
         }
 
         /// <param name="eyes">The panel's distance is measured from here. The neck is on the floor, y = 0.</param>
@@ -73,15 +77,18 @@ namespace Downbeat
         {
             Vector3 forward = rotation * Vector3.forward;
             play.SetPositionAndRotation(eyes + forward * 2f, rotation);
-            neck.SetPositionAndRotation(new Vector3(eyes.x, 0, eyes.z) + forward * NeckStart,
-                rotation * Quaternion.Euler(90, 0, 0));
+            Vector3 feet = new Vector3(eyes.x, 0, eyes.z);
+            neck.SetPositionAndRotation(feet + forward * NeckStart, rotation * Quaternion.Euler(90, 0, 0));
+            amp.MoveTo(feet + forward * (NeckStart + NeckLength + 0.05f), rotation);
         }
 
-        /// <summary>Turns the surroundings dark and puts the neck on the floor.</summary>
+        /// <summary>Turns the surroundings dark and shows the neck and the amp.</summary>
         public void Open()
         {
             neck.gameObject.SetActive(true);
             glow.alpha = 0.35f;
+            amp.Visible = true;
+            amp.Animate(); // at rest, if the player left in the middle of a thump
             head = Camera.main;
             if (!head) return;
             oldClearFlags = head.clearFlags;
@@ -94,6 +101,7 @@ namespace Downbeat
         {
             ShowPlay(null, null);
             neck.gameObject.SetActive(false);
+            amp.Visible = false;
             if (!head) return;
             head.clearFlags = oldClearFlags;
             head.backgroundColor = oldBackground;
@@ -140,7 +148,11 @@ namespace Downbeat
             }
         }
 
-        public void Burst(HitResult result) => rings[spots[result.Beat]].Burst(ColorOf(result));
+        public void React(HitResult result)
+        {
+            rings[spots[result.Beat]].Burst(ColorOf(result));
+            if (result.OnBeat) amp.Thump();
+        }
 
         /// <summary>Call every frame.</summary>
         /// <param name="time">In beats from the song's first beat.</param>
@@ -157,6 +169,7 @@ namespace Downbeat
                 else rings[i].Clear();
                 rings[i].Animate();
             }
+            amp.Animate();
 
             bool onBeat = beat >= -Tutorial.CountInClicks && beat <= judge.Beats;
             glow.alpha = 0.35f + (onBeat ? 0.45f * Mathf.Clamp01(1 - 2 * (time - beat)) : 0);
