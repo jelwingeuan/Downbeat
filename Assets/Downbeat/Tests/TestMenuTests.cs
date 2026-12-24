@@ -8,8 +8,8 @@ namespace Downbeat.Tests
         public void Next_WrapsFromLastItemToFirst()
         {
             var menu = new TestMenu();
-            menu.Next();
-            Assert.AreEqual(TestMenu.Item.Calibrate, menu.Selected);
+            for (int i = 0; i < 2; i++) menu.Next();
+            Assert.AreEqual(TestMenu.Item.Tutorial, menu.Selected);
             menu.Next();
             Assert.AreEqual(TestMenu.Item.Output, menu.Selected);
         }
@@ -47,6 +47,7 @@ namespace Downbeat.Tests
 
             menu.Activate(); // back to speaker
             Assert.AreEqual("+3 ms PASS", menu.ResultOf(TestMenu.Item.Calibrate).Text);
+            Assert.AreSame(TestResult.NotRun, menu.ResultOf(TestMenu.Item.Tutorial));
             menu.SetResult(TestMenu.Item.Calibrate, TestResult.StoppedEarly);
             Assert.AreSame(TestResult.StoppedEarly, menu.ResultOf(TestMenu.Item.Calibrate));
         }

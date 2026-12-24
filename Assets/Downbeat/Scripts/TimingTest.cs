@@ -4,8 +4,8 @@ using UnityEngine;
 namespace Downbeat
 {
     /// <summary>
-    /// Headset timing test app. CSV rows are raw: the saved tap delay is only subtracted in the result.
-    /// Builds its own world-space UI, so a scene needs nothing more than this component.
+    /// The app: menu, Calibrate, and the hand-over to the tutorial. CSV rows are raw: the saved tap delay is only
+    /// subtracted in the result. Builds its own world-space UI, so a scene needs nothing more than this component.
     /// </summary>
     public sealed class TimingTest : MonoBehaviour
     {
@@ -30,38 +30,42 @@ namespace Downbeat
         HitInput input;
         RhythmClock clock;
         TimingTestView view;
-        PressLog log; // null unless a test is measuring
+        Tutorial tutorial;
+        PressLog log; // null unless Calibrate is measuring
         string lastLogName;
         bool placed;
         bool viewStale = true;
 
         TestMenu.Item? running; // null while on the menu
-        bool finished;
+        bool finished; // Calibrate's round
         bool checkRound; // round 2 of Calibrate
         bool startOnRelease;
         int rows;
         int shownStep; // last step whose time SongTime has reached, -1 before step 0
-        int startFrame;
-        int frames;
-        int lateFrames;
-        double refreshHz;
+        FrameCounter frames;
         TapScorer taps;
+
+        string DelayKey => "TapDelayMs." + menu.OutputLabel;
 
         // Per output. Includes the player's own habit of tapping early, so it is not the hardware delay.
         double SavedDelayMs
         {
-            get => PlayerPrefs.GetFloat("TapDelayMs." + menu.OutputLabel);
+            get => PlayerPrefs.GetFloat(DelayKey);
             set
             {
-                PlayerPrefs.SetFloat("TapDelayMs." + menu.OutputLabel, (float)value);
+                PlayerPrefs.SetFloat(DelayKey, (float)value);
                 PlayerPrefs.Save();
             }
         }
+
+        // Null tells "never calibrated" from a saved 0.
+        double? DelayIfSaved => PlayerPrefs.HasKey(DelayKey) ? SavedDelayMs : (double?)null;
 
         void Awake()
         {
             clock = gameObject.AddComponent<RhythmClock>();
             view = new TimingTestView(transform);
+            tutorial = new Tutorial(gameObject, clock, view, menu);
             input = new HitInput();
             input.Pressed += OnPress;
         }
@@ -73,6 +77,7 @@ namespace Downbeat
         {
             input.Dispose();
             if (log != null) StopEarly();
+            tutorial.Stop();
         }
 
         void Start() => Place();
@@ -80,7 +85,7 @@ namespace Downbeat
         // The audio clock stops while the Quest app sleeps, so no click counts as skipped and the recording has a hole.
         void OnApplicationPause(bool paused)
         {
-            if (paused && log != null) ExitToMenu();
+            if (paused && (log != null || tutorial.IsPlaying)) ExitToMenu();
         }
 
         void Update()
@@ -96,12 +101,24 @@ namespace Downbeat
                 }
                 else if (startOnRelease && !input.AccentHeld)
                 {
-                    checkRound = menu.ResultOf(TestMenu.Item.Calibrate) == TestResult.CheckNotRun;
-                    StartRun();
+                    startOnRelease = false;
+                    if (running == TestMenu.Item.Tutorial)
+                    {
+                        lastLogName = tutorial.Play();
+                    }
+                    else
+                    {
+                        checkRound = menu.ResultOf(TestMenu.Item.Calibrate) == TestResult.CheckNotRun;
+                        StartRun();
+                    }
+                }
+                else if (running == TestMenu.Item.Tutorial)
+                {
+                    tutorial.Update();
                 }
                 else if (!finished)
                 {
-                    CountFrame();
+                    frames.Count();
                     TrackSteps();
                 }
             }
@@ -124,10 +141,17 @@ namespace Downbeat
                 return;
             }
 
+            // Wait for A's release, and let B cancel it, so A+B in either order only exits.
+            bool start = accent && !input.BothHeld;
+            if (running == TestMenu.Item.Tutorial)
+            {
+                if (tutorial.IsPlaying) tutorial.Press(accent, eventTime);
+                else startOnRelease = start && tutorial.CanStart;
+                return;
+            }
             if (finished)
             {
-                // Wait for A's release, and let B cancel it, so A+B in either order only exits.
-                startOnRelease = accent && !input.BothHeld;
+                startOnRelease = start;
                 return;
             }
 
@@ -146,6 +170,11 @@ namespace Downbeat
             if (item == null) return;
 
             running = item;
+            if (item == TestMenu.Item.Tutorial)
+            {
+                tutorial.Open(DelayIfSaved);
+                return;
+            }
             checkRound = false;
             StartRun();
         }
@@ -153,28 +182,16 @@ namespace Downbeat
         void StartRun()
         {
             finished = false;
-            startOnRelease = false;
             viewStale = true;
             rows = 0;
             shownStep = -1;
-            frames = 0;
-            lateFrames = 0;
-            startFrame = Time.frameCount;
-            float xrHz = PressLog.XrRefreshRate();
-            refreshHz = xrHz > 0 ? xrHz : Screen.currentResolution.refreshRateRatio.value;
+            frames = new FrameCounter();
             log = PressLog.Open(menu.OutputLabel);
             lastLogName = Path.GetFileName(log.FilePath);
 
             MeterPattern fourFour = MeterPattern.FourFour(Bpm);
             taps = new TapScorer(fourFour.UnitSeconds, TapCountIn, TapSkip, TapCount);
             clock.StartPattern(fourFour, ClickCount);
-        }
-
-        void CountFrame()
-        {
-            if (Time.frameCount <= startFrame + 1) return; // these include the time spent starting the test
-            frames++;
-            if (TestResult.IsLateFrame(Time.unscaledDeltaTime, refreshHz)) lateFrames++;
         }
 
         void TrackSteps()
@@ -205,7 +222,7 @@ namespace Downbeat
 
         TestResult Judge()
         {
-            TestResult bad = TestResult.BadRun(clock.SkippedClicks, lateFrames, frames);
+            TestResult bad = TestResult.BadRun(clock.SkippedClicks, frames.Late, frames.Frames);
             if (bad != null) return bad;
 
             if (checkRound) return TestResult.CheckRound(taps.IsDone, taps.StdDevMs, taps.MedianMs - SavedDelayMs);
@@ -216,7 +233,11 @@ namespace Downbeat
 
         void ExitToMenu()
         {
-            if (!finished)
+            if (running == TestMenu.Item.Tutorial)
+            {
+                tutorial.Close();
+            }
+            else if (!finished)
             {
                 clock.Stop();
                 StopEarly();
@@ -235,8 +256,8 @@ namespace Downbeat
         void CloseLog(string status)
         {
             log.WriteInfo("status", status);
-            log.WriteInfo("late_frames", lateFrames, "0");
-            log.WriteInfo("frames", frames, "0");
+            log.WriteInfo("late_frames", frames.Late, "0");
+            log.WriteInfo("frames", frames.Frames, "0");
             log.WriteInfo("skipped_clicks", clock.SkippedClicks, "0");
             log.WriteInfo("median_ms", taps.MedianMs, "F3");
             log.WriteInfo("sd_ms", taps.StdDevMs, "F3");
@@ -254,9 +275,10 @@ namespace Downbeat
         {
             if (running == null)
             {
-                view.ShowMenu(menu, lastLogName);
+                view.ShowMenu(menu, DelayIfSaved, lastLogName);
                 return;
             }
+            if (running == TestMenu.Item.Tutorial) return; // it draws itself
 
             string title = menu.Label(running.Value);
             if (finished)
@@ -270,7 +292,7 @@ namespace Downbeat
         void ShowResult(string title, TestResult result)
         {
             string why = result.IsRedo ? ". " + result.Text : "";
-            string late = $"Late frames {lateFrames}";
+            string late = $"Late frames {frames.Late}";
 
             string subtitle = (checkRound ? "Check round finished" : "Round 1 finished") + why;
             string again = checkRound ? "Tap again." : "Tap again. Nothing saved.";
@@ -303,7 +325,9 @@ namespace Downbeat
             if (forward.sqrMagnitude < 1e-4f) forward = Vector3.forward;
             forward.Normalize();
 
-            view.MoveTo(position + forward * 2f, Quaternion.LookRotation(forward));
+            Quaternion rotation = Quaternion.LookRotation(forward);
+            view.MoveTo(position + forward * 2f, rotation);
+            tutorial.MoveTo(position, rotation);
             placed = Time.unscaledTime > 1f;
         }
     }

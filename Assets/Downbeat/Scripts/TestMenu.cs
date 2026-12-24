@@ -4,12 +4,12 @@ using System.Collections.Generic;
 namespace Downbeat
 {
     /// <summary>
-    /// Timing test menu: Hit moves to the next item, Accent activates it.
-    /// Keeps each test's latest result per output until the app closes.
+    /// The app's menu: Hit moves to the next item, Accent activates it.
+    /// Keeps each item's latest result per output until the app closes.
     /// </summary>
     public sealed class TestMenu
     {
-        public enum Item { Output, Calibrate }
+        public enum Item { Output, Calibrate, Tutorial }
 
         public static readonly Item[] Items = (Item[])Enum.GetValues(typeof(Item));
 
@@ -26,6 +26,7 @@ namespace Downbeat
             {
                 case Item.Output: return "Output: " + OutputLabel;
                 case Item.Calibrate: return "Calibrate";
+                case Item.Tutorial: return "Tutorial 4/4";
                 default: return item.ToString();
             }
         }
