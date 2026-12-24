@@ -131,7 +131,7 @@ namespace Downbeat
                 Debug.LogWarning($"RhythmClock: skipped {skipped} late click(s) before step {nextStep}.", this);
         }
 
-        internal static AudioClip CreateClick(string clipName, float frequency)
+        static AudioClip CreateClick(string clipName, float frequency)
         {
             int sampleRate = AudioSettings.outputSampleRate;
             var samples = new float[Mathf.RoundToInt(ClickSeconds * sampleRate)];

@@ -28,8 +28,8 @@ namespace Downbeat.Tests
         [Test]
         public void FormatRow_WithoutSongTime_LeavesSongColumnsEmpty()
         {
-            string row = PressLog.FormatRow("press_to_sound", 0, "hit", 1, 1.01, 2, double.NaN, double.NaN);
-            Assert.AreEqual("press_to_sound,0,hit,1.000000,1.010000,2.000000,,,", row);
+            string row = PressLog.FormatRow("tap_test", 0, "hit", 1, 1.01, 2, double.NaN, double.NaN);
+            Assert.AreEqual("tap_test,0,hit,1.000000,1.010000,2.000000,,,", row);
             Assert.AreEqual(PressLog.Columns.Split(',').Length, row.Split(',').Length);
         }
 
