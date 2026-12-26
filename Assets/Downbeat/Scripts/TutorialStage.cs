@@ -123,10 +123,8 @@ namespace Downbeat
             int barStart = current - current % BeatSpots.Count;
             bar.text = $"Bar {current / BeatSpots.Count + 1} of {Tutorial.Bars}";
 
-            bool accentComesOut = false;
-            for (int ahead = 1; ahead <= BeatRing.LeadBeats; ahead++) accentComesOut |= judge.WantsAccent(beat + ahead);
             prompt.text = judge.WantsAccent(barStart) ? AmberText("A on 1") + ", B on 2 3 4"
-                : accentComesOut ? AmberText("Next: A on beat 1") : "B on every beat";
+                : judge.WantsAccent(barStart + BeatSpots.Count) ? AmberText("Next: A on beat 1") : "B on every beat";
 
             combo.text = beat < 0 ? "" : $"Combo {judge.Combo}";
             word.color = result != null ? ColorOf(result.Value) : White;
