@@ -12,6 +12,9 @@ namespace Downbeat
         const float ThumpSeconds = 0.15f;
         const float ThumpMetres = 0.06f;
 
+        // CreatePrimitive fails in the stripped Quest build if no code names its components. AddPart names the others.
+        static readonly System.Type KeepMeshFilter = typeof(MeshFilter);
+
         static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
         static readonly Color Cabinet = new Color32(0x1f, 0x10, 0x36, 0xff);
@@ -81,7 +84,7 @@ namespace Downbeat
             return disc;
         }
 
-        // Naming the collider type here also keeps it in the stripped Quest build. CreatePrimitive fails without it.
+        // Naming the collider type here also keeps it in the stripped Quest build.
         Renderer AddPart<T>(Transform parent, PrimitiveType shape, Vector3 position, Vector3 scale, Color color,
             Color emission) where T : Collider
         {
