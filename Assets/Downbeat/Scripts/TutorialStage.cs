@@ -17,7 +17,6 @@ namespace Downbeat
         const float ProgressWidth = 900;
         const float PopSeconds = 0.12f;
 
-        static readonly Color Night = new Color32(0x07, 0x02, 0x0f, 0xff);
         static readonly Color NeckFill = new Color32(0x14, 0x09, 0x24, 0xff);
 
         // Upper left, upper right, lower right, lower left. The lower ones are smaller and further away.
@@ -33,9 +32,6 @@ namespace Downbeat
 
         HitJudge judge;
         int[] spots;
-        Camera head;
-        CameraClearFlags oldClearFlags;
-        Color oldBackground;
 
         public TutorialStage(Transform parent)
         {
@@ -82,19 +78,13 @@ namespace Downbeat
             amp.MoveTo(feet + forward * (NeckStart + NeckLength + 0.05f), rotation);
         }
 
-        /// <summary>Turns the surroundings dark and shows the neck and the amp.</summary>
+        /// <summary>Shows the neck and the amp.</summary>
         public void Open()
         {
             neck.gameObject.SetActive(true);
             glow.alpha = 0.35f;
             amp.Visible = true;
             amp.Animate(); // at rest, if the player left in the middle of a thump
-            head = Camera.main;
-            if (!head) return;
-            oldClearFlags = head.clearFlags;
-            oldBackground = head.backgroundColor;
-            head.clearFlags = CameraClearFlags.SolidColor;
-            head.backgroundColor = Night;
         }
 
         public void Close()
@@ -102,9 +92,6 @@ namespace Downbeat
             ShowPlay(null, null);
             neck.gameObject.SetActive(false);
             amp.Visible = false;
-            if (!head) return;
-            head.clearFlags = oldClearFlags;
-            head.backgroundColor = oldBackground;
         }
 
         /// <param name="newJudge">Null hides the play screen.</param>
@@ -123,10 +110,8 @@ namespace Downbeat
             int barStart = current - current % BeatSpots.Count;
             bar.text = $"Bar {current / BeatSpots.Count + 1} of {Tutorial.Bars}";
 
-            bool accentComesOut = false;
-            for (int ahead = 1; ahead <= BeatRing.LeadBeats; ahead++) accentComesOut |= judge.WantsAccent(beat + ahead);
             prompt.text = judge.WantsAccent(barStart) ? AmberText("A on 1") + ", B on 2 3 4"
-                : accentComesOut ? AmberText("Next: A on beat 1") : "B on every beat";
+                : judge.WantsAccent(barStart + BeatSpots.Count) ? AmberText("Next: A on beat 1") : "B on every beat";
 
             combo.text = beat < 0 ? "" : $"Combo {judge.Combo}";
             word.color = result != null ? ColorOf(result.Value) : White;
